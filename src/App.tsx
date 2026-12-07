@@ -63,6 +63,8 @@ import {
 } from './defaultData';
 
 import { AdminSettingsModal } from './components/AdminSettingsModal';
+import { Form730aView, FormRow } from './components/Form730aView';
+import { FormLayout } from './formLayout';
 
 export default function App() {
   // --------------------------------------------------------------------------
@@ -156,6 +158,16 @@ export default function App() {
     }
     return DEFAULT_ITEM_DISPLAY_ORDER;
   });
+
+  // Health 730a form layout (which section/row each item appears in)
+  const [formLayout, setFormLayout] = useState<FormLayout>(() => {
+    const saved = localStorage.getItem('hospital_form_layout');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) { /* ignore */ }
+    }
+    return {};
+  });
+  const [isFormOpen, setIsFormOpen] = useState(false);
 
   // Headcounts - REQUIREMENT (5): Start empty on launch!
   const [staffCounts, setStaffCounts] = useState<StaffCounts>({
@@ -311,6 +323,17 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('hospital_item_display_order', JSON.stringify(itemDisplayOrder));
   }, [itemDisplayOrder]);
+
+  useEffect(() => {
+    localStorage.setItem('hospital_form_layout', JSON.stringify(formLayout));
+  }, [formLayout]);
+
+  // Mark the page while the 730a view is open so only it is printed
+  useEffect(() => {
+    if (isFormOpen) document.body.setAttribute('data-print730', '1');
+    else document.body.removeAttribute('data-print730');
+    return () => document.body.removeAttribute('data-print730');
+  }, [isFormOpen]);
 
   useEffect(() => {
     localStorage.setItem('hospital_menu_data', JSON.stringify(menuData));
@@ -794,6 +817,37 @@ export default function App() {
     return sortItemsBySequence(list);
   }, [staffCalculations, normalPatientCalculations, mentalPatientCalculations, itemDisplayOrder]);
 
+  // Rows and header lines for the Health 730a view of the active sheet
+  const form730Data = useMemo(() => {
+    const calc: any =
+      activeOrderTab === 'normal' ? normalPatientCalculations :
+      activeOrderTab === 'mental' ? mentalPatientCalculations :
+      staffCalculations;
+    const map = new Map<string, FormRow>();
+    const get = (item: string, unit: string) => {
+      let r = map.get(item);
+      if (!r) {
+        r = { item, unit, night: 0, day: 0, breakfast: 0, extra: 0 };
+        map.set(item, r);
+      }
+      return r;
+    };
+    (calc.lunchDinner || []).forEach((x: any) => {
+      const r = get(x.item, x.unit); r.night += x.nightQty; r.day += x.lunchQty;
+    });
+    (calc.breakfast || []).forEach((x: any) => { get(x.item, x.unit).breakfast += x.qty; });
+    (calc.extraItems || []).forEach((x: any) => { get(x.item, x.unit).extra += x.qty; });
+
+    let title = 'සේවක (Servants)';
+    let headerLines: string[] = [`රාත්‍රී: ${staffNums.dinner}`, `දිවා: ${staffNums.lunch}`, `උදේ: ${staffNums.breakfast}`];
+    if (activeOrderTab === 'normal' || activeOrderTab === 'mental') {
+      const n = activeOrderTab === 'normal' ? patientNums : mentalNums;
+      title = activeOrderTab === 'normal' ? 'සාමාන්‍ය රෝගී (Patients)' : 'මානසික රෝගී (Mental Patients)';
+      headerLines = [`01: ${n.no01}`, `04: ${n.no04}`, `06: ${n.no06}`, `08: ${n.no08}`, `S1: ${n.s1}`, `S2: ${n.s2}`, `S3: ${n.s3}`, `S4: ${n.s4}`];
+    }
+    return { rows: Array.from(map.values()), title, headerLines };
+  }, [activeOrderTab, staffCalculations, normalPatientCalculations, mentalPatientCalculations, staffNums, patientNums, mentalNums]);
+
   // Estimated Cost Calculation from Stock Prices
   const totalEstimatedCost = useMemo(() => {
     let cost = 0;
@@ -1136,6 +1190,17 @@ export default function App() {
                   </span>
                 )}
               </button>
+
+              {activeOrderTab !== 'consolidated' && (
+                <button
+                  onClick={() => setIsFormOpen(true)}
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition whitespace-nowrap bg-amber-500/10 text-amber-300 border border-amber-500/30 hover:bg-amber-500/20"
+                  title="Health 730a පත්‍රයේ පිළිවෙලට පෙන්වන්න"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  <span>📄 730a පෙනුම</span>
+                </button>
+              )}
 
               <button
                 onClick={() => setActiveOrderTab('consolidated')}
@@ -2400,6 +2465,18 @@ export default function App() {
         setCommonExtraItems={setCommonExtraItems}
         itemDisplayOrder={itemDisplayOrder}
         setItemDisplayOrder={setItemDisplayOrder}
+        formLayout={formLayout}
+        setFormLayout={setFormLayout}
+      />
+
+      <Form730aView
+        open={isFormOpen}
+        onClose={() => setIsFormOpen(false)}
+        title={form730Data.title}
+        dateLabel={indentDate}
+        headerLines={form730Data.headerLines}
+        rows={form730Data.rows}
+        layout={formLayout}
       />
 
       {/* =========================================================================

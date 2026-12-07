@@ -33,6 +33,8 @@ import {
 } from '../types';
 import { DEFAULT_ITEM_DISPLAY_ORDER, DEFAULT_EXTRA_ITEMS_LIST } from '../defaultData';
 import { downloadProjectZip } from '../utils/projectExport';
+import { FormLayoutEditor } from './FormLayoutEditor';
+import { FormLayout } from '../formLayout';
 
 interface AdminSettingsModalProps {
   isOpen: boolean;
@@ -56,6 +58,8 @@ interface AdminSettingsModalProps {
   setCommonExtraItems: React.Dispatch<React.SetStateAction<CommonExtraItem[]>>;
   itemDisplayOrder: string[];
   setItemDisplayOrder: React.Dispatch<React.SetStateAction<string[]>>;
+  formLayout: FormLayout;
+  setFormLayout: React.Dispatch<React.SetStateAction<FormLayout>>;
 }
 
 export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
@@ -79,14 +83,16 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
   commonExtraItems,
   setCommonExtraItems,
   itemDisplayOrder,
-  setItemDisplayOrder
+  setItemDisplayOrder,
+  formLayout,
+  setFormLayout
 }) => {
   if (!isOpen) return null;
 
   // Requirement 5: Exactly 7 tabs in requested order:
   // 1. menu, 2. scales, 3. recipes, 4. spices, 5. common_extra, 6. item_order, 7. stock
   const [adminActiveTab, setAdminActiveTab] = useState<
-    'menu' | 'scales' | 'recipes' | 'spices' | 'common_extra' | 'item_order' | 'stock'
+    'menu' | 'scales' | 'recipes' | 'spices' | 'common_extra' | 'item_order' | 'stock' | 'form_layout'
   >('menu');
 
   // Menu tab state
@@ -536,7 +542,8 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
             { id: 'spices', label: '4. 🌶️ කුළුබඩු 14 (Page 41)' },
             { id: 'common_extra', label: '5. 📋 පොදු අමතර ද්‍රව්‍ය (Extra)' },
             { id: 'item_order', label: '6. 🔀 ආහාර ද්‍රව්‍ය පිළිවෙල (Sequence)' },
-            { id: 'stock', label: '7. 📦 Stock Master' }
+            { id: 'stock', label: '7. 📦 Stock Master' },
+            { id: 'form_layout', label: '8. 📄 730a පත්‍ර සැලැස්ම' }
           ].map(t => (
             <button
               key={t.id}
@@ -1363,6 +1370,19 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
                 ))}
               </div>
             </div>
+          )}
+
+          {adminActiveTab === 'form_layout' && (
+            <FormLayoutEditor
+              layout={formLayout}
+              setLayout={setFormLayout}
+              onDirty={() => setIsSettingsDirty(true)}
+              itemNames={Array.from(new Set([
+                ...Object.values(categoryScales).flatMap(c => c.items.map(i => i.name)),
+                ...Object.values(childScalesData).flatMap((arr: any) => (arr || []).map((i: any) => i.name)),
+                ...commonExtraItems.map(c => c.name)
+              ]))}
+            />
           )}
 
           {/* =========================================================================
